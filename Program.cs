@@ -1,41 +1,58 @@
 var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+var blogs = new List<Blog>
 {
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
+    new Blog {Title = "First Blog", Body = "This is the first blog post." },
+    new Blog {Title = "Second Blog", Body = "This is the second blog post." }
 };
 
-app.MapGet("/weatherforecast", () =>
+app.Use(async (context, next) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    Console.WriteLine(context.Request.Path);
+    await next.Invoke();
+    Console.WriteLine(context.Response.StatusCode);
+});
+app.MapGet("/", () => "Hello World!");
 
-app.Run();
+app.MapGet("/blogs", () => {return Results.Ok(blogs);});
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+app.MapGet("/blogs/{id}", (int id) => {
+    if (id < 0 || id >= blogs.Count)
+    {
+        return Results.NotFound();
+    }
+    return Results.Ok(blogs[id]);
+});
+
+app.MapPost("/blogs", (Blog blog) => {
+    blogs.Add(blog);
+    return Results.Created($"/blogs/{blogs.Count - 1}", blog);
+});
+
+app.MapDelete("/blogs/{id}", (int id) => {
+    if (id < 0 || id >= blogs.Count)
+    {
+        return Results.NotFound();
+    }
+    blogs.RemoveAt(id);
+    return Results.NoContent();
+});
+
+app.MapPut("/blogs/{id}", (int id, Blog blog) =>
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    if(id < 0 || id >= blogs.Count)
+    {
+        return Results.NotFound();
+    }
+    else
+    {
+        blogs[id] = blog;
+        return Results.Ok(blogs[id]);
+    }
+});
+
+public class Blog{
+    public required string Title { get; set; }
+    public required string Body { get; set; }
 }
