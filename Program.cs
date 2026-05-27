@@ -13,6 +13,30 @@ app.Use(async (context, next) =>
     await next.Invoke();
     Console.WriteLine(context.Response.StatusCode);
 });
+
+app.UseWhen(
+    context => context.Request.Method != "GET",
+    appBuilder => appBuilder.Use(async (context, next) =>
+    {
+        var extractedPassword = context.Request.Headers["X-Api-key"];
+        if(extractedPassword == "thisIsABadPassword")
+        {
+            await next.Invoke();
+        }
+        else
+        {
+            context.Response.StatusCode = 401;
+            await context.Response.WriteAsync("Invalid API key");
+        }
+    })
+);
+app.Use(async (context, next) =>
+{
+    var startTime = DateTime.UtcNow;
+    await next.Invoke();
+    var endTime = DateTime.UtcNow - startTime;
+    Console.WriteLine($"Request took {endTime.TotalMilliseconds} ms");
+});
 app.MapGet("/", () => "Hello World!");
 
 app.MapGet("/blogs", () => {return Results.Ok(blogs);});
